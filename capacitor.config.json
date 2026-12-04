@@ -1,0 +1,7 @@
+{
+  "appId": "br.com.walkie.app",
+  "appName": "Walkie",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true }
+}
