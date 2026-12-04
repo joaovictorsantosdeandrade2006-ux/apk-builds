@@ -2,59 +2,155 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<meta name="theme-color" content="#111827">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07070f">
 <title>Walkie</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  body{margin:0;min-height:100vh;background:#111827;color:#f3f4f6;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
-  h1{margin:0 0 20px;font-size:26px}
-  .card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
-  input{padding:14px;border-radius:12px;border:1px solid #374151;background:#1f2937;color:#fff;font-size:16px;user-select:text}
-  button.main{padding:14px;border:0;border-radius:12px;background:#22c55e;color:#052e16;font-size:17px;font-weight:700}
-  button.sec{padding:10px;border:1px solid #374151;border-radius:12px;background:transparent;color:#9ca3af}
-  #radio{display:none;align-items:center;flex-direction:column;gap:18px;width:100%;max-width:380px}
-  #ptt{width:220px;height:220px;border-radius:50%;border:8px solid #374151;background:#1f2937;color:#fff;font-size:20px;font-weight:700;touch-action:none}
-  #ptt.on{background:#ef4444;border-color:#fecaca;transform:scale(1.04)}
-  #ptt:disabled{opacity:.5}
-  #status{min-height:28px;font-size:18px;text-align:center}
-  #users{font-size:14px;color:#9ca3af;text-align:center}
-  .chan{font-size:15px;color:#9ca3af}
+:root{--bg:#07070f;--card:#10101f;--border:#2b2b5a;--text:#eaf6ff;--muted:#8090b8;--accent:#00e5ff;--acct:#00141a;--talk:#ff2bd6;--talk2:#ffd0f6;--radius:14px;--tglow:0 0 14px #00e5ff;--glow:0 0 22px #00e5ff55}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;min-height:100%}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(circle at 80% 0,#2a0a4a 0,transparent 45%),radial-gradient(circle at 0 100%,#00324a 0,transparent 50%),var(--bg);background-attachment:fixed;color:var(--text);font-family:system-ui,-apple-system,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.scr{display:none;min-height:100vh;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 22px;max-width:420px;margin:0 auto}
+.scr.show{display:flex}
+h2{margin:0 0 6px;font-size:30px;letter-spacing:1px;font-weight:800;text-shadow:var(--tglow)}
+input[type=text]{width:100%;padding:14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-size:16px;user-select:text}
+input::placeholder{color:var(--muted)}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.pick-av{width:92px;height:92px;border-radius:50%;border:2px dashed var(--border);background:var(--card) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:34px;padding:0;color:var(--text)}
+.pick-av.has{border:2px solid var(--accent);box-shadow:var(--glow)}
+.hint{font-size:13px;color:var(--muted);margin-top:-8px}
+.main{width:100%;padding:15px;border:0;border-radius:var(--radius);background:var(--accent);color:var(--acct);font:inherit;font-size:17px;font-weight:800;box-shadow:var(--glow)}
+.sec{padding:10px 22px;border-radius:var(--radius);border:1px solid var(--border);background:transparent;color:var(--muted);font:inherit;font-size:15px}
+.conn,.chan{font-size:14px;color:var(--muted);text-align:center}
+.chan{font-size:15px}
+#status{min-height:26px;font-size:18px;text-align:center}
+#ptt{width:210px;height:210px;border-radius:50%;border:8px solid var(--accent);background:#0a0a1a;color:var(--accent);font:inherit;font-size:20px;font-weight:800;line-height:1.25;box-shadow:var(--glow);touch-action:none;transition:transform .12s,background .12s,box-shadow .12s}
+#ptt.me{background:var(--talk);border-color:var(--talk2);color:#fff;transform:scale(1.04);box-shadow:0 0 34px var(--talk)}
+#ptt:disabled{opacity:.45}
+.users{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:14px}
+.users .cnt{width:100%;text-align:center;color:var(--muted)}
+.chip{display:flex;align-items:center;gap:6px;padding:3px 11px 3px 3px;border-radius:999px;background:var(--card);border:1px solid var(--border)}
+.av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--acct);background:var(--accent) center/cover no-repeat;flex:none}
+.chip .av{width:26px;height:26px;font-size:12px}
+.spk{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;display:none;align-items:center;gap:8px;max-width:75%;padding:6px 14px 6px 6px;border-radius:999px;background:var(--talk);color:#fff;font-size:15px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.4);z-index:3}
+.spk.show{display:flex}
+.spk.mine{background:var(--accent);color:var(--acct)}
+.spk .av{background-color:#fff;color:#111}
+.spk span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
-<h1>📻 Walkie</h1>
+<div class="spk" id="spk"></div>
 
-<div class="card" id="login">
-  <input id="name" placeholder="Seu nome" maxlength="20">
-  <input id="channel" placeholder="Código do canal (ex: familia)" maxlength="20">
-  <button class="main" id="enter">Entrar no canal</button>
-  <div id="conn" class="chan" style="text-align:center">Conectando...</div>
+<div class="scr show" id="login">
+  <h2>📻 Walkie</h2>
+  <button class="pick-av" id="pickAv" type="button" aria-label="Escolher foto">📷</button>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div class="hint">Toque para adicionar foto</div>
+  <input type="text" id="name" placeholder="Seu nome" maxlength="20" autocomplete="off">
+  <input type="text" id="channel" placeholder="Código do canal (ex: familia)" maxlength="20" autocomplete="off" autocapitalize="none">
+  <button class="main" id="enter" type="button">Entrar no canal</button>
+  <div class="conn" id="conn">Conectando...</div>
 </div>
 
-<div id="radio">
+<div class="scr" id="radio">
+  <h2>📻 Walkie</h2>
   <div class="chan">Canal: <b id="chanName"></b></div>
   <div id="status">Pronto</div>
-  <button id="ptt">SEGURE<br>PARA FALAR</button>
-  <div id="users"></div>
-  <button class="sec" id="exit">Sair do canal</button>
+  <button id="ptt" type="button">SEGURE<br>PARA FALAR</button>
+  <div class="users" id="users"></div>
+  <button class="sec" id="exit" type="button">Sair do canal</button>
 </div>
 
 <script src="socket.io.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const SERVER_URL = 'http://node3.tedhost.com.br:3025'; // <- endereço do seu servidor
+const SERVER_URL = 'http://node3.tedhost.com.br:3025'; // endereço do seu servidor
 const socket = io(SERVER_URL, { transports: ['websocket'] });
 socket.on('connect', () => { $('conn').textContent = '🟢 Servidor conectado'; });
 socket.on('disconnect', () => { $('conn').textContent = '🔴 Sem conexão'; });
 socket.on('connect_error', () => { $('conn').textContent = '🔴 Não consegui conectar ao servidor'; });
+
 const RATE = 16000;
 let ctx, workletNode, nextTime = 0;
 let joined = null, held = false, talking = false;
 let outBuf = [];
 let wakeLock = null;
+let myPhoto = '';
 
-// Worklet: manda os blocos de áudio do microfone para a thread principal
+/* ---------- perfil salvo ---------- */
+function loadProfile() {
+  try {
+    const p = JSON.parse(localStorage.getItem('walkie') || '{}');
+    if (p.name) $('name').value = p.name;
+    if (p.channel) $('channel').value = p.channel;
+    if (p.photo) { myPhoto = p.photo; showPhoto(); }
+  } catch {}
+}
+function saveProfile(name, channel) {
+  try { localStorage.setItem('walkie', JSON.stringify({ name, channel, photo: myPhoto })); } catch {}
+}
+
+/* ---------- foto ---------- */
+function showPhoto() {
+  const b = $('pickAv');
+  if (myPhoto) { b.style.backgroundImage = 'url("' + myPhoto + '")'; b.textContent = ''; b.classList.add('has'); }
+  else { b.style.backgroundImage = ''; b.textContent = '📷'; b.classList.remove('has'); }
+}
+function resizePhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let size = 128, q = 0.7, out = '';
+      do {
+        const c = document.createElement('canvas'); c.width = c.height = size;
+        const g = c.getContext('2d');
+        const m = Math.min(img.width, img.height);
+        g.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
+        out = c.toDataURL('image/jpeg', q);
+        size -= 16;
+      } while (out.length > 55000 && size >= 48);
+      URL.revokeObjectURL(url);
+      res(out);
+    };
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+$('pickAv').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try { myPhoto = await resizePhoto(f); showPhoto(); } catch { alert('Não consegui abrir essa foto.'); }
+  e.target.value = '';
+};
+
+/* ---------- avatar (sem innerHTML: nomes vêm de outros usuários) ---------- */
+function normUser(u) {
+  if (!u) return null;
+  if (typeof u === 'string') return { name: u, photo: '' };
+  return { name: String(u.name || 'Anônimo'), photo: typeof u.photo === 'string' ? u.photo : '' };
+}
+function avEl(u) {
+  const s = document.createElement('span');
+  s.className = 'av';
+  if (u.photo) s.style.backgroundImage = 'url("' + u.photo + '")';
+  else s.textContent = (u.name.trim()[0] || '?').toUpperCase();
+  return s;
+}
+function showBadge(u, mine) {
+  const b = $('spk');
+  b.textContent = '';
+  b.classList.remove('show', 'mine');
+  if (!u) return;
+  const t = document.createElement('span'); t.className = 't'; t.textContent = u.name;
+  b.append(avEl(u), t);
+  b.classList.add('show');
+  if (mine) b.classList.add('mine');
+}
+
+/* ---------- áudio ---------- */
 const workletCode = `
 class P extends AudioWorkletProcessor {
   process(inputs){ const c = inputs[0][0]; if (c) this.port.postMessage(c.slice()); return true; }
@@ -102,23 +198,28 @@ function playChunk(buf) {
   const s = ctx.createBufferSource();
   s.buffer = ab; s.connect(ctx.destination);
   const now = ctx.currentTime;
-  if (nextTime < now + 0.05) nextTime = now + 0.15; // pequeno buffer contra falhas
+  if (nextTime < now + 0.05) nextTime = now + 0.15;
   s.start(nextTime);
   nextTime += ab.duration;
 }
 
+/* ---------- telas ---------- */
 function setStatus(t) { $('status').textContent = t; }
+function screen(id) {
+  $('login').classList.toggle('show', id === 'login');
+  $('radio').classList.toggle('show', id === 'radio');
+}
 
 async function enter() {
   const name = $('name').value.trim() || 'Anônimo';
   const channel = ($('channel').value.trim() || 'geral').toLowerCase();
   try { await initAudio(); }
-  catch (e) { alert('Preciso da permissão do microfone. Em celular, o site precisa estar em HTTPS.'); return; }
-  socket.emit('join', { name, channel });
-  joined = { name, channel };
+  catch (e) { alert('Preciso da permissão do microfone para o Walkie funcionar.'); return; }
+  saveProfile(name, channel);
+  joined = { name, channel, photo: myPhoto };
+  socket.emit('join', joined);
   $('chanName').textContent = channel;
-  $('login').style.display = 'none';
-  $('radio').style.display = 'flex';
+  screen('radio');
   setStatus('Pronto');
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
 }
@@ -126,21 +227,40 @@ async function enter() {
 function exit() {
   socket.emit('leave');
   joined = null;
-  $('radio').style.display = 'none';
-  $('login').style.display = 'flex';
+  showBadge(null);
+  screen('login');
   try { wakeLock?.release(); } catch {}
 }
 
 socket.on('connect', () => { if (joined) socket.emit('join', joined); });
-socket.on('users', list => { $('users').textContent = '👥 ' + list.length + ' online: ' + list.join(', '); });
-socket.on('speaking', name => {
+
+socket.on('users', list => {
+  const box = $('users');
+  box.textContent = '';
+  const cnt = document.createElement('div');
+  cnt.className = 'cnt';
+  cnt.textContent = '👥 ' + list.length + ' online';
+  box.appendChild(cnt);
+  list.map(normUser).forEach(u => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    const n = document.createElement('span'); n.textContent = u.name;
+    chip.append(avEl(u), n);
+    box.appendChild(chip);
+  });
+});
+
+socket.on('speaking', who => {
   if (talking) return;
+  const u = normUser(who);
   nextTime = 0;
-  setStatus(name ? '🔊 ' + name + ' está falando...' : 'Pronto');
-  $('ptt').disabled = !!name;
+  setStatus(u ? '🔊 ' + u.name + ' está falando...' : 'Pronto');
+  showBadge(u, false);
+  $('ptt').disabled = !!u;
 });
 socket.on('audio', playChunk);
 
+/* ---------- botão de falar ---------- */
 const ptt = $('ptt');
 ptt.addEventListener('contextmenu', e => e.preventDefault());
 ptt.addEventListener('pointerdown', e => {
@@ -151,10 +271,11 @@ ptt.addEventListener('pointerdown', e => {
   ctx.resume();
   socket.emit('talk-start', ok => {
     if (!ok) { setStatus('⛔ Canal ocupado'); return; }
-    if (!held) { socket.emit('talk-stop'); return; } // soltou antes da resposta
+    if (!held) { socket.emit('talk-stop'); return; }
     talking = true; outBuf = [];
-    ptt.classList.add('on');
+    ptt.classList.add('me');
     setStatus('🎙️ Você está falando');
+    showBadge({ name: joined.name, photo: myPhoto }, true);
     navigator.vibrate?.(30);
   });
 });
@@ -164,13 +285,15 @@ function release() {
   talking = false;
   if (outBuf.length) { socket.emit('audio', Int16Array.from(outBuf).buffer); outBuf = []; }
   socket.emit('talk-stop');
-  ptt.classList.remove('on');
+  ptt.classList.remove('me');
   setStatus('Pronto');
+  showBadge(null);
 }
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => ptt.addEventListener(ev, release));
 
 $('enter').onclick = enter;
 $('exit').onclick = exit;
+loadProfile();
 </script>
 </body>
 </html>
