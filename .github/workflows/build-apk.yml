@@ -1,0 +1,51 @@
+name: Gerar APK Walkie
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Instalar dependências
+        run: npm install
+      - name: Copiar Socket.IO para o app
+        run: cp node_modules/socket.io-client/dist/socket.io.min.js www/socket.io.min.js
+      - name: Criar plataforma Android
+        run: npx cap add android
+      - name: Configurar permissões e HTTP
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s = s.replace('    <application\n', '    <application\n        android:usesCleartextTraffic="true"\n', 1)
+          marker = '    <!-- Permissions -->\n\n'
+          perms = (
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
+              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
+              '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+          )
+          if 'android.permission.RECORD_AUDIO' not in s:
+              s = s.replace(marker, marker + perms)
+          p.write_text(s)
+          PY
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+      - name: Compilar APK debug
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkie-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
