@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>Walkie</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  body{margin:0;min-height:100vh;background:#111827;color:#f3f4f6;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+  h1{margin:0 0 20px;font-size:26px}
+  .card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+  input{padding:14px;border-radius:12px;border:1px solid #374151;background:#1f2937;color:#fff;font-size:16px;user-select:text}
+  button.main{padding:14px;border:0;border-radius:12px;background:#22c55e;color:#052e16;font-size:17px;font-weight:700}
+  button.sec{padding:10px;border:1px solid #374151;border-radius:12px;background:transparent;color:#9ca3af}
+  #radio{display:none;align-items:center;flex-direction:column;gap:18px;width:100%;max-width:380px}
+  #ptt{width:220px;height:220px;border-radius:50%;border:8px solid #374151;background:#1f2937;color:#fff;font-size:20px;font-weight:700;touch-action:none}
+  #ptt.on{background:#ef4444;border-color:#fecaca;transform:scale(1.04)}
+  #ptt:disabled{opacity:.5}
+  #status{min-height:28px;font-size:18px;text-align:center}
+  #users{font-size:14px;color:#9ca3af;text-align:center}
+  .chan{font-size:15px;color:#9ca3af}
+</style>
+</head>
+<body>
+<h1>📻 Walkie</h1>
+
+<div class="card" id="login">
+  <input id="name" placeholder="Seu nome" maxlength="20">
+  <input id="channel" placeholder="Código do canal (ex: familia)" maxlength="20">
+  <button class="main" id="enter">Entrar no canal</button>
+  <div id="conn" class="chan" style="text-align:center">Conectando...</div>
+</div>
+
+<div id="radio">
+  <div class="chan">Canal: <b id="chanName"></b></div>
+  <div id="status">Pronto</div>
+  <button id="ptt">SEGURE<br>PARA FALAR</button>
+  <div id="users"></div>
+  <button class="sec" id="exit">Sair do canal</button>
+</div>
+
+<script src="socket.io.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const SERVER_URL = 'http://node3.tedhost.com.br:3025'; // <- endereço do seu servidor
+const socket = io(SERVER_URL, { transports: ['websocket'] });
+socket.on('connect', () => { $('conn').textContent = '🟢 Servidor conectado'; });
+socket.on('disconnect', () => { $('conn').textContent = '🔴 Sem conexão'; });
+socket.on('connect_error', () => { $('conn').textContent = '🔴 Não consegui conectar ao servidor'; });
+const RATE = 16000;
+let ctx, workletNode, nextTime = 0;
+let joined = null, held = false, talking = false;
+let outBuf = [];
+let wakeLock = null;
+
+// Worklet: manda os blocos de áudio do microfone para a thread principal
+const workletCode = `
+class P extends AudioWorkletProcessor {
+  process(inputs){ const c = inputs[0][0]; if (c) this.port.postMessage(c.slice()); return true; }
+}
+registerProcessor('pcm', P);`;
+
+async function initAudio() {
+  if (ctx) { await ctx.resume(); return; }
+  try { ctx = new AudioContext({ sampleRate: RATE }); } catch { ctx = new AudioContext(); }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+  });
+  const url = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
+  await ctx.audioWorklet.addModule(url);
+  const src = ctx.createMediaStreamSource(stream);
+  workletNode = new AudioWorkletNode(ctx, 'pcm');
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  src.connect(workletNode); workletNode.connect(mute); mute.connect(ctx.destination);
+
+  const ratio = ctx.sampleRate / RATE;
+  let pos = 0;
+  workletNode.port.onmessage = (e) => {
+    if (!talking) { pos = 0; return; }
+    const input = e.data;
+    while (pos < input.length) {
+      const s = Math.max(-1, Math.min(1, input[Math.floor(pos)]));
+      outBuf.push(s < 0 ? s * 0x8000 : s * 0x7fff);
+      pos += ratio;
+    }
+    pos -= input.length;
+    if (outBuf.length >= 1600) { // ~100ms
+      socket.emit('audio', Int16Array.from(outBuf).buffer);
+      outBuf = [];
+    }
+  };
+}
+
+function playChunk(buf) {
+  if (!ctx) return;
+  const i16 = new Int16Array(buf);
+  const f32 = new Float32Array(i16.length);
+  for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 0x8000;
+  const ab = ctx.createBuffer(1, f32.length, RATE);
+  ab.copyToChannel(f32, 0);
+  const s = ctx.createBufferSource();
+  s.buffer = ab; s.connect(ctx.destination);
+  const now = ctx.currentTime;
+  if (nextTime < now + 0.05) nextTime = now + 0.15; // pequeno buffer contra falhas
+  s.start(nextTime);
+  nextTime += ab.duration;
+}
+
+function setStatus(t) { $('status').textContent = t; }
+
+async function enter() {
+  const name = $('name').value.trim() || 'Anônimo';
+  const channel = ($('channel').value.trim() || 'geral').toLowerCase();
+  try { await initAudio(); }
+  catch (e) { alert('Preciso da permissão do microfone. Em celular, o site precisa estar em HTTPS.'); return; }
+  socket.emit('join', { name, channel });
+  joined = { name, channel };
+  $('chanName').textContent = channel;
+  $('login').style.display = 'none';
+  $('radio').style.display = 'flex';
+  setStatus('Pronto');
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+
+function exit() {
+  socket.emit('leave');
+  joined = null;
+  $('radio').style.display = 'none';
+  $('login').style.display = 'flex';
+  try { wakeLock?.release(); } catch {}
+}
+
+socket.on('connect', () => { if (joined) socket.emit('join', joined); });
+socket.on('users', list => { $('users').textContent = '👥 ' + list.length + ' online: ' + list.join(', '); });
+socket.on('speaking', name => {
+  if (talking) return;
+  nextTime = 0;
+  setStatus(name ? '🔊 ' + name + ' está falando...' : 'Pronto');
+  $('ptt').disabled = !!name;
+});
+socket.on('audio', playChunk);
+
+const ptt = $('ptt');
+ptt.addEventListener('contextmenu', e => e.preventDefault());
+ptt.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!joined) return;
+  ptt.setPointerCapture(e.pointerId);
+  held = true;
+  ctx.resume();
+  socket.emit('talk-start', ok => {
+    if (!ok) { setStatus('⛔ Canal ocupado'); return; }
+    if (!held) { socket.emit('talk-stop'); return; } // soltou antes da resposta
+    talking = true; outBuf = [];
+    ptt.classList.add('on');
+    setStatus('🎙️ Você está falando');
+    navigator.vibrate?.(30);
+  });
+});
+function release() {
+  held = false;
+  if (!talking) return;
+  talking = false;
+  if (outBuf.length) { socket.emit('audio', Int16Array.from(outBuf).buffer); outBuf = []; }
+  socket.emit('talk-stop');
+  ptt.classList.remove('on');
+  setStatus('Pronto');
+}
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => ptt.addEventListener(ev, release));
+
+$('enter').onclick = enter;
+$('exit').onclick = exit;
+</script>
+</body>
+</html>
